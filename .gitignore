@@ -1,0 +1,10 @@
+# Dependencies and generated files (recreated by ./setup.sh and ./run.sh)
+node_modules/
+railgun-contract/
+.engine.db/
+.artifacts/
+*.log
+.DS_Store
+
+# This repo uses yarn (yarn.lock); the npm lockfile is stale
+package-lock.json

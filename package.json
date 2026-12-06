@@ -1,0 +1,24 @@
+{
+  "name": "railgun-claim-demo",
+  "version": "1.0.0",
+  "description": "Private ClaimReward via Railgun: local end-to-end demo on Hardhat",
+  "scripts": {
+    "setup": "./setup.sh",
+    "start": "./run.sh",
+    "demo": "node demo.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@railgun-community/shared-models": "^7.6.1",
+    "@railgun-community/wallet": "^10.4.0",
+    "ethers": "^6.13.1",
+    "leveldown": "^6.1.1",
+    "snarkjs": "^0.7.6"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

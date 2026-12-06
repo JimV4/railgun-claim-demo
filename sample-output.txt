@@ -1,0 +1,124 @@
+
+══════════════════════════════════════════════════════════════════════════════
+STEP 0 — Actors and keys
+══════════════════════════════════════════════════════════════════════════════
+   🔒 PRIVATE  [client] mnemonic             bench shrimp gate …aspect
+   🔒 PRIVATE  [client] spending/viewing/nullifying keys (derived from mnemonic by the SDK)
+   🔒 PRIVATE  [client] nym secret key sk_nym 0xcd51abb0…6821ee
+   🔒 PRIVATE  [client] 0zk address          0zk1qy286akjdu…ayh26r
+   🔒 PRIVATE  [client] fresh addr_new       0xD5aE84E9b6B67420E95F46d6E56c3E5e4b12b3C6 (m/44'/60'/0'/0/7)
+   🌐 PUBLIC   nym_i (pseudonym, registered in SC) 0x2350b231Da06A5bff902203417369386a7CBee7b
+   🌐 PUBLIC   Relayer EOA                  0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+   🌐 PUBLIC   Broadcaster EOA              0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
+   🌐 PUBLIC   Broadcaster 0zk (advertised on Waku) 0zk1qy9shmlc0d…9kppjy
+
+══════════════════════════════════════════════════════════════════════════════
+STEP 1 — Deploy the task contract SC (funded with 100 ETH) and register nym_i
+══════════════════════════════════════════════════════════════════════════════
+   🌐 PUBLIC   SC address                   0xCA8c8688914e0F7096c920146cd0Ad85cD7Ae8b9
+   🌐 PUBLIC   SC ETH balance               100.0 ETH
+   🌐 PUBLIC   registered[nym_i]            true
+
+══════════════════════════════════════════════════════════════════════════════
+STEP 2 — Client builds the ShieldRequest (off-chain) and signs it with nym_i
+══════════════════════════════════════════════════════════════════════════════
+   🔒 PRIVATE  [client] MPK_i                147d76d26f…c9fce1
+   🔒 PRIVATE  [client] random r             b750d863fe6be889c70a9c65b6d12f89
+   🔒 PRIVATE  [client] shieldPrivateKey     0x74d99de8…54441a
+   ▸ npk = Poseidon(MPK_i, r) = 0x26248404…150261  (will become public, unlinkable)
+   ▸ encryptedBundle = Enc(shared(shieldKey, vpk_i), r)  → only C_i's viewing key can decrypt
+   ▸ σ_i = Sign(sk_nym, H(chainId, SC, nym_i, req, f_R)) = 0xfba3e017…8d941b
+   ▸ Client → Relayer (off-chain message): { nym_i, req, f_R, σ_i }
+
+══════════════════════════════════════════════════════════════════════════════
+STEP 3 — Relayer submits SC.claimReward(...) and pays gas
+══════════════════════════════════════════════════════════════════════════════
+   ✓ MUST FAIL: Relayer raises its own fee f_R before submitting → reverted: "SC: bad signature"
+   ✓ MUST FAIL: Relayer redirects the reward to its own 0zk (changes npk) → reverted: "SC: bad signature"
+   🌐 PUBLIC   tx.from (Relayer)            0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+   🌐 PUBLIC   tx.to (SC)                   0xCA8c8688914e0F7096c920146cd0Ad85cD7Ae8b9
+   🌐 PUBLIC   calldata                     nym_i, npk, WETH, value, encryptedBundle, shieldKey, f_R, σ_i
+   🌐 PUBLIC   Relayer received f_R         0.005 ETH (paid 0.000829286009951432 ETH gas)
+   🌐 PUBLIC   SC ETH balance               99.0 ETH  (−1 ETH: f_R + shielded)
+   🌐 PUBLIC   Shield event: leaf index     5 (tree 0)
+   🌐 PUBLIC   Shield event: npk            0x26248404…150261
+   🌐 PUBLIC   Shield event: value (after 0.25%) 0.9925125 WETH
+   🌐 PUBLIC   Shield event: fee → treasury 0.0024875 WETH
+   ▸ An observer learns: SC paid ~0.99 WETH into Railgun for SOME 0zk owner. Not which.
+
+══════════════════════════════════════════════════════════════════════════════
+STEP 4 — Client scans the chain with its viewing key and finds the note
+══════════════════════════════════════════════════════════════════════════════
+   🔒 PRIVATE  [client] shielded WETH balance 0.9925125 WETH
+   ▸ (On mainnet the client would also wait out the PPOI standby period here; Hardhat has no POI.)
+
+══════════════════════════════════════════════════════════════════════════════
+STEP 5 — Client builds tx_redeem: unshield to addr_new + private fee note to Broadcaster
+══════════════════════════════════════════════════════════════════════════════
+   zk-SNARK proof generated in 0.6s
+   🔒 PRIVATE  [client] spending key         used inside the proof, never revealed
+   🔒 PRIVATE  [client] which note is spent  hidden (only the nullifier is revealed)
+   ▸ tx_redeem.to = 0xfaAddC93baf78e89DCf37bA67943E1bE8F37Bb8c (Relay Adapt), calldata 2308 bytes
+   ▸ Client → Broadcaster over Waku: tx_redeem  (no public address of the client involved)
+
+══════════════════════════════════════════════════════════════════════════════
+STEP 6 — Broadcaster decrypts its fee note, then submits tx_redeem and pays gas
+══════════════════════════════════════════════════════════════════════════════
+   🔒 PRIVATE  [broadcaster] fee note decrypted   0.01 WETH  (only B's viewing key can read this)
+   ✓ MUST FAIL: Broadcaster swaps addr_new for its own address → reverted: "RelayAdapt: AdaptID Parameters Mismatch"
+   🌐 PUBLIC   tx.from (Broadcaster)        0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC
+   🌐 PUBLIC   tx.to (Relay Adapt)          0xfaAddC93baf78e89DCf37bA67943E1bE8F37Bb8c
+   🌐 PUBLIC   gas used                     1178945
+
+══════════════════════════════════════════════════════════════════════════════
+STEP 7 — Results
+══════════════════════════════════════════════════════════════════════════════
+   🌐 PUBLIC   addr_new ETH balance         0.98005621875 ETH
+   🌐 PUBLIC   addr_new nonce (txs it sent) 0
+   🔒 PRIVATE  [client] remaining shielded   0.0 WETH
+   🔒 PRIVATE  [broadcaster] shielded fee balance 0.01 WETH
+   🌐 PUBLIC   SC ETH balance               99.0 ETH
+
+══════════════════════════════════════════════════════════════════════════════
+STEP 8 — Replays must fail
+══════════════════════════════════════════════════════════════════════════════
+   ✓ MUST FAIL: Relayer replays claimReward → reverted: "SC: already claimed"
+   ✓ MUST FAIL: Broadcaster replays tx_redeem (double spend) → reverted: "RailgunLogic: Note already spent"
+
+══════════════════════════════════════════════════════════════════════════════
+STEP 9 — Observer's view: every transaction since SC was deployed (public chain data only)
+══════════════════════════════════════════════════════════════════════════════
+
+   block 143  0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266 → (create).deploy()  value=100.0 ETH
+
+   block 144  0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266 → SC.register()  value=0.0 ETH
+      · SC.Registered(nym=0x2350b2…CBee7b)
+
+   block 145  0x70997970C51812dc3A010C7d01b50e0d17dc79C8 → SC.claimReward()  value=0.0 ETH
+      · WETH.Deposit(dst=SC, wad=0.995)
+      · WETH.Approval(src=SC, guy=Railgun, wad=0.995)
+      · Railgun.Action(caller=SC, txconfigs=[…])
+      · WETH.Transfer(src=SC, dst=Railgun, wad=0.9925125)
+      · WETH.Transfer(src=SC, dst=Treasury, wad=0.0024875)
+      · Railgun.Shield(treeNumber=0, startPosition=5, commitments=[…], shieldCiphertext=[…], fees=[…])
+      · SC.RewardClaimed(nym=0x2350b2…CBee7b, relayer=0x709979…dc79C8, relayerFee=0.005, shielded=0.995)
+
+   block 146  0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC → RelayAdapt.relay()  value=0.0 ETH
+      · Railgun.Nullified(treeNumber=0, nullifier=[…])
+      · Railgun.Action(caller=RelayAdapt, txconfigs=[…])
+      · WETH.Transfer(src=Railgun, dst=RelayAdapt, wad=0.98005621875)
+      · WETH.Transfer(src=Railgun, dst=Treasury, wad=0.00245628125)
+      · Railgun.Unshield(to=RelayAdapt, token=[…], amount=0.98005621875, fee=0.00245628125)
+      · Railgun.Transact(treeNumber=0, startPosition=6, hash=[…], ciphertext=[…])
+      · WETH.Withdrawal(src=RelayAdapt, wad=0.98005621875)
+      · (internal ETH transfer) RelayAdapt → 0xD5aE84E9b6B67420E95F46d6E56c3E5e4b12b3C6  0.98005621875 ETH
+
+══════════════════════════════════════════════════════════════════════════════
+Linkability checks (what the observer can and cannot connect)
+══════════════════════════════════════════════════════════════════════════════
+   addr_new sent any transaction?                NO ✓
+   ETH to addr_new came from                     Relay Adapt (unwrap), in a tx sent by the Broadcaster ✓
+   any tx where SC (0xCA8c…7Ae8b9) → addr_new?       NO ✓ (SC only talks to WETH and Railgun)
+   spent note ↔ SC's Shield commitment           unlinkable: only a nullifier is published ✓
+   amount / timing                               VISIBLE: shielded 0.9925125, unshielded 0.98005621875 one block later → linkable by heuristics ⚠
+   nym_i                                         VISIBLE in claimReward calldata ⚠
